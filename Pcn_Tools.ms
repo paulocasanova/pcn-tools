@@ -1,5 +1,5 @@
 ﻿-- ============================================================
--- Pcn Tools  -  1.4.0  (dec/2026)
+-- Pcn Tools  -  1.5.0  (dec/2026)
 -- © Paulo Casa Nova. All rights reserved.
 -- https://www.linkedin.com/in/paulocasanova/
 -- 3ds Max 2020 - 2027
@@ -71,11 +71,15 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 (
 	global PcnTools_Flt, PcnTools, PcnTools_Lang, PcnTools_Imp, PcnTools_Grid, PcnTools_Cp, PcnTools_Rl, PcnTools_Tx, PcnTools_Wire, PcnTools_ModSel, PcnTools_Mat, PcnTools_Cl, PcnTools_Col, PcnTools_Mods, PcnTools_Sel, PcnTools_Pv, PcnTools_About
 	global PcnTools_ModClip
+	-- grupo ou bloco de CAD (LinkComposite) sem nada dentro, contando grupo/bloco vazio dentro de outro
+	global PcnTools_isEmptyHead
+	fn PcnTools_isEmptyHead o = (isGroupHead o or classOf o == LinkComposite) and \
+		(for c in o.children where not (PcnTools_isEmptyHead c) collect c).count == 0
 	try (closeRolloutFloater PcnTools_Flt) catch()
 
 	struct PcnToolsS
 	(
-		version = "1.4.0",
+		version = "1.5.0",
 		lang = "US",
 		iniFile = (getDir #plugcfg) + "\\Pcn_Tools.ini",
 		exts = #(".max", ".dwg", ".dxf", ".skp", ".rvt", ".fbx", ".obj", ".3ds", ".stl"),
@@ -96,7 +100,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		         "col", "colMaps", "colOther", "colMax", "colSave", "colCopied", "colMissing", \
 		         "tx", "txSize", "txBack", "txShowSel", "txHideSel", "txShowAll", "txHideAll", "txNoNitrous", \
 		         "cl", "clAn", "clGo", "clLay", "clGrp", "clEmp", "clZero", "clDup", "clDupNone", "clNothing", "txBackTip", "cpPrev", "gFromObj", "gTip", "pvTip", "pvBase", "pvCenter", "clConfirm", "colRel", "colRelTip", "gSel", "gUse", "pasteSetup", \
-		       "dUS", "dBR", "dES", "dIT", "dRU", "dwgTip", "cpRefresh"),
+		       "dUS", "dBR", "dES", "dIT", "dRU", "dwgTip", "cpRefresh", "ciBtn", "ciSel", "ciNone", "ciNothing", "ciNothingMsg", "ciAsk", "ciDone"),
 		en = #("Import project (MAX, DWG, SKP, RVT, FBX...)", "Import all files in a folder...", \
 		       "Clean after import", "Keep CAD layers as sublayers", "Delete lines (SKP)", \
 		       "One group per file", "Clean selection", "Choose the files", "Choose the folder", \
@@ -128,13 +132,13 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Viewport Textures", "Size:", "Back to 128 when saving the file", \
 		       "Show (selected)", "Hide (selected)", "Show (all)", "Hide (all)", \
 		       "This only works with the Nitrous viewport.", \
-		       "Clean Scene", "Analyze", "Clean checked", "Empty layers", "Empty groups", \
+		       "Clean Scene", "Analyze", "Clean checked", "Empty layers", "Empty groups and blocks", \
 		       "Empty objects (0 faces / 0 splines)", "Zero-size objects", "Select duplicates (same place)", \
 		       "No duplicates found.", "Nothing to clean.", \
 		       "Recommended. Viewport textures at 2048/4096 make the scene heavy: slow to save and open, and it may even crash. With this on, the size goes back to 128 every time you save.", "Preview thumbnail", "Grid from selection", "Mark a grid in the list, then use the buttons below. 2 clicks also make it the active grid.", "Click a point of the cube to move the pivot there. Each selected object uses its own box (works with rotated objects).", "Base pivot", "Center pivot", "Check the numbers above. Click Clean again to delete.", "Relink this scene to the new folder (organize my PC)", \
 		       "On: your open scene starts using the copied files. Off: your scene keeps the original files; only the copied .max points to the new folder (best for sending to someone).", "Select grid", "Use as grid", \
 		       "First time only: the 3ds Max import window will open now.\n\nTo keep the color of each CAD line, set\n\"Derive AutoCAD Primitives by\" = \"Entity, Blocks as Node Hierarchy\"\nand click OK.\n\nFrom now on Paste from CAD uses this setting without any window, for any CAD program.", \
-		       "English - so everyone around the world can understand.", "Thanks to my Brazilian friends who tested and helped with this project: Igor Mattioli, Felipe Junqueira, Lucas Krueger and Vinicius Nogueira. And to Nereu Felzke and Juliano Salazar, who have helped me since my start in 3D.", "For my friends in Latin America.", "In honor of my friend Francesco Gaiba.", "In honor of my friend Andrey Tikhoshkov.", "This DWG may be newer than this 3ds Max can read. In your CAD, use Save As and pick an older DWG version (AutoCAD 2013 or 2010), then import again.", "Refresh"),
+		       "English - so everyone around the world can understand.", "Thanks to my Brazilian friends who tested and helped with this project: Igor Mattioli, Felipe Junqueira, Lucas Krueger and Vinicius Nogueira. And to Nereu Felzke and Juliano Salazar, who have helped me since my start in 3D.", "For my friends in Latin America.", "In honor of my friend Francesco Gaiba.", "In honor of my friend Andrey Tikhoshkov.", "This DWG may be newer than this 3ds Max can read. In your CAD, use Save As and pick an older DWG version (AutoCAD 2013 or 2010), then import again.", "Refresh", "Clean Import (UVs, Multi/Sub, IDs)", "Selected only", "Nothing to check: select Editable Poly / Editable Mesh objects.", "Clean Import: nothing to clean.", "Nothing to clean.\n\nSkipped: {skip} objects (with modifiers, unknown maps or not Editable Poly / Mesh).", "Clean Import found:\n\n- {ch} unused map channels on {chObj} objects\n- {slots} unused Multi/Sub slots in {mats} materials\n- {faces} faces with an invalid Material ID\n\nSkipped: {skip} objects (with modifiers, unknown maps or not Editable Poly / Mesh).\n\nChannel 1 and vertex color are never removed. Material IDs keep their numbers and nothing changes on screen.\n\nClean now? (Ctrl+Z undoes it)", "Cleaned: {ch} channels, {slots} slots, {faces} IDs"),
 		pt = #("Importar projeto (MAX, DWG, SKP, RVT, FBX...)", "Importar todos de uma pasta...", \
 		       "Limpar ao importar", "Manter layers do CAD como sublayers", "Apagar linhas (SKP)", \
 		       "Um grupo por arquivo", "Limpar seleção", "Escolha os arquivos", "Escolha a pasta", \
@@ -166,13 +170,13 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Textura na Viewport", "Tamanho:", "Voltar para 128 ao salvar o arquivo", \
 		       "Mostrar (selec.)", "Esconder (selec.)", "Mostrar (todos)", "Esconder (todos)", \
 		       "Isso só funciona com a viewport Nitrous.", \
-		       "Limpar Cena", "Analisar", "Limpar marcados", "Layers vazios", "Grupos vazios", \
+		       "Limpar Cena", "Analisar", "Limpar marcados", "Layers vazios", "Grupos e blocos vazios", \
 		       "Objetos vazios (0 faces / 0 splines)", "Objetos de tamanho zero", "Selecionar duplicados (mesmo lugar)", \
 		       "Nenhum duplicado encontrado.", "Nada para limpar.", \
 		       "Recomendado. Textura na viewport em 2048/4096 deixa a cena pesada: demora para salvar e abrir, e pode até travar. Com isto ligado, o tamanho volta para 128 sempre que você salvar.", "Miniatura (preview)", "Grid da seleção", "Marque uma grid na lista e use os botões abaixo. 2 cliques também passam a usar a grid.", "Clique num ponto do cubo para levar o pivô até ele. Cada objeto selecionado usa a própria caixa (funciona com objeto girado).", "Pivô na base", "Pivô no centro", "Confira os números acima. Clique em Limpar de novo para apagar.", "Relinkar esta cena para a pasta nova (organizar meu PC)", \
 		       "Ligado: a cena aberta passa a usar os arquivos copiados. Desligado: sua cena continua nos arquivos originais; só o .max copiado aponta para a pasta nova (melhor para enviar para alguém).", "Selecionar grid", "Usar como grid", \
 		       "Só na primeira vez: a janela de importação do 3ds Max vai abrir agora.\n\nPara manter a cor de cada linha do CAD, escolha\n\"Derive AutoCAD Primitives by\" = \"Entity, Blocks as Node Hierarchy\"\ne clique em OK.\n\nDaqui para frente o Paste from CAD usa essa opção sem janela nenhuma, para qualquer programa de CAD.", \
-		       "Inglês - para o mundo inteiro entender.", "Obrigado aos amigos brasileiros que testaram e ajudaram neste projeto: Igor Mattioli, Felipe Junqueira, Lucas Krueger e Vinicius Nogueira. E a Nereu Felzke e Juliano Salazar, que me ajudam desde o meu início no 3D.", "Para meus amigos da América Latina.", "Homenagem ao meu amigo Francesco Gaiba.", "Homenagem ao meu amigo Andrey Tikhoshkov.", "Este DWG pode ser mais novo do que este 3ds Max consegue ler. No seu CAD, use Salvar como e escolha uma versão mais antiga do DWG (AutoCAD 2013 ou 2010) e importe de novo.", "Atualizar"),
+		       "Inglês - para o mundo inteiro entender.", "Obrigado aos amigos brasileiros que testaram e ajudaram neste projeto: Igor Mattioli, Felipe Junqueira, Lucas Krueger e Vinicius Nogueira. E a Nereu Felzke e Juliano Salazar, que me ajudam desde o meu início no 3D.", "Para meus amigos da América Latina.", "Homenagem ao meu amigo Francesco Gaiba.", "Homenagem ao meu amigo Andrey Tikhoshkov.", "Este DWG pode ser mais novo do que este 3ds Max consegue ler. No seu CAD, use Salvar como e escolha uma versão mais antiga do DWG (AutoCAD 2013 ou 2010) e importe de novo.", "Atualizar", "Limpar importação (UVs, Multi/Sub, IDs)", "Só selecionados", "Nada para verificar: selecione objetos Editable Poly / Editable Mesh.", "Limpar importação: nada para limpar.", "Nada para limpar.\n\nPulados: {skip} objetos (com modificadores, mapas desconhecidos ou que não são Editable Poly / Mesh).", "Limpar importação encontrou:\n\n- {ch} canais de mapa sem uso em {chObj} objetos\n- {slots} slots de Multi/Sub sem uso em {mats} materiais\n- {faces} faces com Material ID inválido\n\nPulados: {skip} objetos (com modificadores, mapas desconhecidos ou que não são Editable Poly / Mesh).\n\nO canal 1 e a cor de vértice nunca são apagados. Os Material IDs mantêm os números e nada muda na tela.\n\nLimpar agora? (Ctrl+Z desfaz)", "Limpo: {ch} canais, {slots} slots, {faces} IDs"),
 		es = #("Importar proyecto (MAX, DWG, SKP, RVT, FBX...)", "Importar todos de una carpeta...", \
 		       "Limpiar al importar", "Mantener capas del CAD como subcapas", "Borrar líneas (SKP)", \
 		       "Un grupo por archivo", "Limpiar selección", "Elija los archivos", "Elija la carpeta", \
@@ -204,13 +208,13 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Texturas en el Visor", "Tamaño:", "Volver a 128 al guardar el archivo", \
 		       "Mostrar (selec.)", "Ocultar (selec.)", "Mostrar (todos)", "Ocultar (todos)", \
 		       "Esto solo funciona con el visor Nitrous.", \
-		       "Limpiar Escena", "Analizar", "Limpiar marcados", "Capas vacías", "Grupos vacíos", \
+		       "Limpiar Escena", "Analizar", "Limpiar marcados", "Capas vacías", "Grupos y bloques vacíos", \
 		       "Objetos vacíos (0 caras / 0 splines)", "Objetos de tamaño cero", "Seleccionar duplicados (mismo lugar)", \
 		       "No se encontraron duplicados.", "Nada que limpiar.", \
 		       "Recomendado. Las texturas del visor en 2048/4096 hacen la escena pesada: tarda en guardar y abrir, y hasta puede colgarse. Con esto activado, el tamaño vuelve a 128 cada vez que guardas.", "Miniatura (vista previa)", "Rejilla de selección", "Marque una rejilla en la lista y use los botones de abajo. 2 clics también la convierten en la rejilla activa.", "Haga clic en un punto del cubo para llevar el pivote allí. Cada objeto seleccionado usa su propia caja (funciona con objetos girados).", "Pivote en la base", "Pivote al centro", "Revise los números de arriba. Haga clic en Limpiar de nuevo para borrar.", "Revincular esta escena a la carpeta nueva (organizar mi PC)", \
 		       "Activado: la escena abierta pasa a usar los archivos copiados. Desactivado: su escena sigue con los archivos originales; solo el .max copiado apunta a la carpeta nueva (mejor para enviar a alguien).", "Selec. rejilla", "Usar como rejilla", \
 		       "Solo la primera vez: ahora se abrirá la ventana de importación de 3ds Max.\n\nPara mantener el color de cada línea del CAD, elija\n\"Derive AutoCAD Primitives by\" = \"Entity, Blocks as Node Hierarchy\"\ny haga clic en OK.\n\nDesde ahora Paste from CAD usa esta opción sin ninguna ventana, para cualquier programa de CAD.", \
-		       "Inglés - para que todo el mundo entienda.", "Gracias a mis amigos brasileños que probaron y ayudaron en este proyecto: Igor Mattioli, Felipe Junqueira, Lucas Krueger y Vinicius Nogueira. Y a Nereu Felzke y Juliano Salazar, que me ayudan desde mis inicios en el 3D.", "Para mis amigos de Latinoamérica.", "Homenaje a mi amigo Francesco Gaiba.", "Homenaje a mi amigo Andrey Tikhoshkov.", "Este DWG puede ser más nuevo de lo que este 3ds Max puede leer. En tu CAD, usa Guardar como y elige una versión más antigua del DWG (AutoCAD 2013 o 2010), y vuelve a importar.", "Actualizar"),
+		       "Inglés - para que todo el mundo entienda.", "Gracias a mis amigos brasileños que probaron y ayudaron en este proyecto: Igor Mattioli, Felipe Junqueira, Lucas Krueger y Vinicius Nogueira. Y a Nereu Felzke y Juliano Salazar, que me ayudan desde mis inicios en el 3D.", "Para mis amigos de Latinoamérica.", "Homenaje a mi amigo Francesco Gaiba.", "Homenaje a mi amigo Andrey Tikhoshkov.", "Este DWG puede ser más nuevo de lo que este 3ds Max puede leer. En tu CAD, usa Guardar como y elige una versión más antigua del DWG (AutoCAD 2013 o 2010), y vuelve a importar.", "Actualizar", "Limpiar importación (UVs, Multi/Sub, IDs)", "Solo seleccionados", "Nada que revisar: seleccione objetos Editable Poly / Editable Mesh.", "Limpiar importación: nada que limpiar.", "Nada que limpiar.\n\nOmitidos: {skip} objetos (con modificadores, mapas desconocidos o que no son Editable Poly / Mesh).", "Limpiar importación encontró:\n\n- {ch} canales de mapa sin uso en {chObj} objetos\n- {slots} slots de Multi/Sub sin uso en {mats} materiales\n- {faces} caras con Material ID inválido\n\nOmitidos: {skip} objetos (con modificadores, mapas desconocidos o que no son Editable Poly / Mesh).\n\nEl canal 1 y el color de vértice nunca se borran. Los Material IDs mantienen sus números y nada cambia en pantalla.\n\n¿Limpiar ahora? (Ctrl+Z lo deshace)", "Limpio: {ch} canales, {slots} slots, {faces} IDs"),
 		it = #("Importa progetto (MAX, DWG, SKP, RVT, FBX...)", \
 		       "Importa tutti i file di una cartella...", \
 		       "Pulisci dopo l'importazione", \
@@ -328,7 +332,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Analizza", \
 		       "Pulisci selezionati", \
 		       "Layer vuoti", \
-		       "Gruppi vuoti", \
+		       "Gruppi e blocchi vuoti", \
 		       "Oggetti vuoti (0 facce / 0 spline)", \
 		       "Oggetti di dimensione zero", \
 		       "Seleziona duplicati (stessa posizione)", \
@@ -347,7 +351,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Seleziona griglia", \
 		       "Usa come griglia", \
 		       "Solo la prima volta: ora si aprirà la finestra di importazione di 3ds Max.\n\nPer mantenere il colore di ogni linea del CAD, imposta\n\"Derive AutoCAD Primitives by\" = \"Entity, Blocks as Node Hierarchy\"\ne clicca OK.\n\nDa ora in poi Incolla dal CAD usa questa impostazione senza nessuna finestra, per qualsiasi programma CAD.", \
-		       "Inglese - perché tutto il mondo possa capire.", "Grazie ai miei amici brasiliani che hanno testato e aiutato in questo progetto: Igor Mattioli, Felipe Junqueira, Lucas Krueger e Vinicius Nogueira. E a Nereu Felzke e Juliano Salazar, che mi aiutano dai miei inizi nel 3D.", "Per i miei amici dell'America Latina.", "Omaggio al mio amico Francesco Gaiba.", "Omaggio al mio amico Andrey Tikhoshkov.", "Questo DWG potrebbe essere più recente di quanto questo 3ds Max riesca a leggere. Nel tuo CAD usa Salva con nome e scegli una versione DWG più vecchia (AutoCAD 2013 o 2010), poi importa di nuovo.", "Aggiorna"),
+		       "Inglese - perché tutto il mondo possa capire.", "Grazie ai miei amici brasiliani che hanno testato e aiutato in questo progetto: Igor Mattioli, Felipe Junqueira, Lucas Krueger e Vinicius Nogueira. E a Nereu Felzke e Juliano Salazar, che mi aiutano dai miei inizi nel 3D.", "Per i miei amici dell'America Latina.", "Omaggio al mio amico Francesco Gaiba.", "Omaggio al mio amico Andrey Tikhoshkov.", "Questo DWG potrebbe essere più recente di quanto questo 3ds Max riesca a leggere. Nel tuo CAD usa Salva con nome e scegli una versione DWG più vecchia (AutoCAD 2013 o 2010), poi importa di nuovo.", "Aggiorna", "Pulisci importazione (UV, Multi/Sub, ID)", "Solo selezionati", "Niente da controllare: seleziona oggetti Editable Poly / Editable Mesh.", "Pulisci importazione: niente da pulire.", "Niente da pulire.\n\nSaltati: {skip} oggetti (con modificatori, mappe sconosciute o non Editable Poly / Mesh).", "Pulisci importazione ha trovato:\n\n- {ch} canali di mappa inutilizzati su {chObj} oggetti\n- {slots} slot Multi/Sub inutilizzati in {mats} materiali\n- {faces} facce con Material ID non valido\n\nSaltati: {skip} oggetti (con modificatori, mappe sconosciute o non Editable Poly / Mesh).\n\nIl canale 1 e il colore vertice non vengono mai rimossi. I Material ID mantengono i numeri e sullo schermo non cambia nulla.\n\nPulire ora? (Ctrl+Z annulla)", "Pulito: {ch} canali, {slots} slot, {faces} ID"),
 		ru = #("Импорт проекта (MAX, DWG, SKP, RVT, FBX...)", \
 		       "Импорт всех файлов из папки...", \
 		       "Очистить после импорта", \
@@ -465,7 +469,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Анализ", \
 		       "Очистить отмеченное", \
 		       "Пустые слои", \
-		       "Пустые группы", \
+		       "Пустые группы и блоки", \
 		       "Пустые объекты (0 граней / 0 сплайнов)", \
 		       "Объекты нулевого размера", \
 		       "Выделить дубликаты (на одном месте)", \
@@ -484,7 +488,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Выделить сетку", \
 		       "Сделать активной", \
 		       "Только в первый раз: сейчас откроется окно импорта 3ds Max.\n\nЧтобы сохранить цвет каждой линии CAD, выберите\n\"Derive AutoCAD Primitives by\" = \"Entity, Blocks as Node Hierarchy\"\nи нажмите OK.\n\nДальше Вставить из CAD будет использовать эту настройку без окон, для любой CAD-программы.", \
-		       "Английский - чтобы понимал весь мир.", "Спасибо бразильским друзьям, которые тестировали и помогали в этом проекте: Igor Mattioli, Felipe Junqueira, Lucas Krueger и Vinicius Nogueira. И Nereu Felzke и Juliano Salazar, которые помогают мне с самого начала в 3D.", "Для моих друзей из Латинской Америки.", "В честь моего друга Francesco Gaiba.", "В честь моего друга Andrey Tikhoshkov.", "Этот DWG может быть новее, чем умеет читать этот 3ds Max. В вашей CAD-программе выберите «Сохранить как» и более старую версию DWG (AutoCAD 2013 или 2010), затем импортируйте снова.", "Обновить"),
+		       "Английский - чтобы понимал весь мир.", "Спасибо бразильским друзьям, которые тестировали и помогали в этом проекте: Igor Mattioli, Felipe Junqueira, Lucas Krueger и Vinicius Nogueira. И Nereu Felzke и Juliano Salazar, которые помогают мне с самого начала в 3D.", "Для моих друзей из Латинской Америки.", "В честь моего друга Francesco Gaiba.", "В честь моего друга Andrey Tikhoshkov.", "Этот DWG может быть новее, чем умеет читать этот 3ds Max. В вашей CAD-программе выберите «Сохранить как» и более старую версию DWG (AutoCAD 2013 или 2010), затем импортируйте снова.", "Обновить", "Очистить импорт (UV, Multi/Sub, ID)", "Только выделенные", "Нечего проверять: выделите объекты Editable Poly / Editable Mesh.", "Очистка импорта: нечего очищать.", "Нечего очищать.\n\nПропущено: {skip} объектов (с модификаторами, неизвестными картами или не Editable Poly / Mesh).", "Очистка импорта нашла:\n\n- неиспользуемых каналов карт: {ch} (в объектах: {chObj})\n- неиспользуемых слотов Multi/Sub: {slots} (в материалах: {mats})\n- граней с неверным Material ID: {faces}\n\nПропущено: {skip} объектов (с модификаторами, неизвестными картами или не Editable Poly / Mesh).\n\nКанал 1 и цвет вершин никогда не удаляются. Material ID сохраняют номера, на экране ничего не меняется.\n\nОчистить сейчас? (Ctrl+Z отменяет)", "Очищено: каналов {ch}, слотов {slots}, ID {faces}"),
 
 		fn tx k =
 		(
@@ -514,21 +518,21 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 
 		fn applyAll =
 		(
-			try (PcnTools_Lang.mark()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Imp.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Grid.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Wire.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Mods.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_ModSel.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Mat.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Cp.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Rl.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Tx.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Col.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Cl.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Sel.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_Pv.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
-			try (PcnTools_About.applyLang()) catch (format "Pcn Tools: %\n" (getCurrentException()))
+			try (PcnTools_Lang.mark()) catch (format "Pcn Tools (PcnTools_Lang): %\n" (getCurrentException()))
+			try (PcnTools_Imp.applyLang()) catch (format "Pcn Tools (PcnTools_Imp): %\n" (getCurrentException()))
+			try (PcnTools_Grid.applyLang()) catch (format "Pcn Tools (PcnTools_Grid): %\n" (getCurrentException()))
+			try (PcnTools_Wire.applyLang()) catch (format "Pcn Tools (PcnTools_Wire): %\n" (getCurrentException()))
+			try (PcnTools_Mods.applyLang()) catch (format "Pcn Tools (PcnTools_Mods): %\n" (getCurrentException()))
+			try (PcnTools_ModSel.applyLang()) catch (format "Pcn Tools (PcnTools_ModSel): %\n" (getCurrentException()))
+			try (PcnTools_Mat.applyLang()) catch (format "Pcn Tools (PcnTools_Mat): %\n" (getCurrentException()))
+			try (PcnTools_Cp.applyLang()) catch (format "Pcn Tools (PcnTools_Cp): %\n" (getCurrentException()))
+			try (PcnTools_Rl.applyLang()) catch (format "Pcn Tools (PcnTools_Rl): %\n" (getCurrentException()))
+			try (PcnTools_Tx.applyLang()) catch (format "Pcn Tools (PcnTools_Tx): %\n" (getCurrentException()))
+			try (PcnTools_Col.applyLang()) catch (format "Pcn Tools (PcnTools_Col): %\n" (getCurrentException()))
+			try (PcnTools_Cl.applyLang()) catch (format "Pcn Tools (PcnTools_Cl): %\n" (getCurrentException()))
+			try (PcnTools_Sel.applyLang()) catch (format "Pcn Tools (PcnTools_Sel): %\n" (getCurrentException()))
+			try (PcnTools_Pv.applyLang()) catch (format "Pcn Tools (PcnTools_Pv): %\n" (getCurrentException()))
+			try (PcnTools_About.applyLang()) catch (format "Pcn Tools (PcnTools_About): %\n" (getCurrentException()))
 		),
 
 		fn setLang l =
@@ -642,9 +646,18 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 					)
 				)
 
-				-- pais de bloco que ficaram vazios
-				blocks = makeUniqueArray blocks
-				local vazios = for b in blocks where isValidNode b and b.children.count == 0 collect b
+				-- pais de bloco que ficaram vazios (inclusive bloco dentro de bloco)
+				local todos = #()
+				for b in blocks where isValidNode b do
+				(
+					local p = b
+					while p != undefined and classOf p == LinkComposite do
+					(
+						appendIfUnique todos p
+						p = p.parent
+					)
+				)
+				local vazios = for b in todos where PcnTools_isEmptyHead b collect b
 				if vazios.count > 0 do delete vazios
 
 				-- layers de origem que ficaram vazios (nunca o layer 0)
@@ -660,6 +673,332 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 				result = #(n, mainName)
 			)
 			result
+		),
+
+		-- ---------- Clean Import: canais de UV sem uso, slots de Multi/Sub sem uso, Material IDs invalidos ----------
+		-- So mexe em Editable Poly / Editable Mesh SEM modificadores (com modificador nao da para saber o resultado final).
+		fn ciCanEdit o = isValidNode o and not (isGroupHead o) and o.modifiers.count == 0 and \
+		                 (classOf o.baseObject == Editable_Poly or classOf o.baseObject == Editable_mesh),
+		fn ciIsPoly o = classOf o.baseObject == Editable_Poly,
+		-- mapas que nao usam canal de UV (cor, mistura, triplanar...)
+		fn ciChanFree t = (findItem #("falloff", "compositetexturemap", "mix", "color_correction", "colorcorrection", "output", \
+		                   "rgb_multiply", "rgb_tint", "mask", "normal_bump", "vraycolor", "coronacolor", "coronaao", "vraydirt", \
+		                   "coronaroundedges", "vrayedgestex", "coronatriplanar", "vraytriplanartex", "coronamix", "coronamultimap", \
+		                   "vraymultisubtex", "multisubmap", "vraynormalmap", "coronanormal", "coronabumpconverter", "coronacolorcorrect", \
+		                   "vraycompositetex", "coronaraswitch", "vraycolor2bump", "colormap", "rgbmultiply") (toLower ((classOf t) as string))) > 0,
+		fn ciChanOf t =
+		(
+			local c = undefined
+			try (c = t.coords.mapChannel) catch()
+			if c == undefined do try (c = t.mapChannel) catch()
+			if c == undefined do try (c = t.uvwChannel) catch()
+			if c == undefined do try (c = t.uvChannel) catch()
+			c
+		),
+		-- mapa OSL: o canal fica num parametro com nome livre (UVSet, UVWChannel...). Devolve os canais achados
+		fn ciOslChans t =
+		(
+			local res = #()
+			for p in (getPropNames t) do
+			(
+				local nm = toLower (p as string)
+				if (matchPattern nm pattern:"*uv*set*") or (matchPattern nm pattern:"*uv*channel*") or (matchPattern nm pattern:"*mapchannel*") do
+				(
+					local v = try (getProperty t p) catch undefined
+					if classOf v == Integer do appendIfUnique res v
+				)
+			)
+			res
+		),
+		-- percorre o material: junta os canais usados; unk[1] = true se achar mapa que o script nao conhece
+		fn ciScanMat m chans unk =
+		(
+			if m != undefined do
+			(
+				if superclassOf m == textureMap then
+				(
+					if (toLower ((classOf m) as string)) == "oslmap" then
+					(
+						local cs = ciOslChans m
+						if cs.count == 0 then unk[1] = true
+						else for c in cs do appendIfUnique chans c
+					)
+					else
+					(
+						local c = ciChanOf m
+						if c != undefined then appendIfUnique chans c
+						else if not (ciChanFree m) do unk[1] = true
+					)
+					for i = 1 to (try (getNumSubTexmaps m) catch 0) do ciScanMat (getSubTexmap m i) chans unk
+				)
+				else
+				(
+					try (for i = 1 to getNumSubMtls m do ciScanMat (getSubMtl m i) chans unk) catch (unk[1] = true)
+					try (for i = 1 to getNumSubTexmaps m do ciScanMat (getSubTexmap m i) chans unk) catch (unk[1] = true)
+				)
+			)
+			ok
+		),
+		-- o material tem outro Multi/Sub dentro, ou mapa que escolhe pela ID da face? Entao trocar a ID mudaria o visual
+		fn ciByID m top:true =
+		(
+			local r = false
+			if m != undefined do
+			(
+				if (not top and classOf m == Multimaterial) or \
+				   (findItem #("coronamultimap", "vraymultisubtex", "multisubmap") (toLower ((classOf m) as string))) > 0 then r = true
+				else
+				(
+					if superclassOf m != textureMap do
+						for i = 1 to getNumSubMtls m while not r do r = ciByID (getSubMtl m i) top:false
+					for i = 1 to getNumSubTexmaps m while not r do r = ciByID (getSubTexmap m i) top:false
+				)
+			)
+			r
+		),
+		-- le as Material IDs da malha: #(lista de IDs, lista das faces (bitarray) de cada ID)
+		fn ciFaceIDs o =
+		(
+			local ids = #()
+			local faces = #()
+			local poly = ciIsPoly o
+			local nf = if poly then polyop.getNumFaces o else getNumFaces o
+			for f = 1 to nf do
+			(
+				local id = if poly then polyop.getFaceMatID o f else getFaceMatID o f
+				local k = findItem ids id
+				if k == 0 do (append ids id; append faces #{}; k = ids.count)
+				faces[k][f] = true
+			)
+			#(ids, faces)
+		),
+		-- Multi/Sub com slots 1, 2, 3... sem pular numero (so nesse caso o Max "da a volta" nas IDs maiores)
+		fn ciContig mm =
+		(
+			local r = mm.numsubs > 0
+			for i = 1 to mm.numsubs while r do if mm.materialIDList[i] != i do r = false
+			r
+		),
+		-- slot que o Max JA mostra para uma ID maior que a quantidade de slots
+		fn ciWrap id n = ((mod (id - 1) n) as integer) + 1,
+		-- doIt = false so conta (analise); true limpa (com Ctrl+Z)
+		-- instancias dividem a mesma malha: sao tratadas juntas, olhando o material de todas (mesmo as nao selecionadas).
+		-- a malha e trocada por uma copia ja limpa: o Max nao desfaz a remocao de canais feita direto na malha, mas desfaz a troca
+		-- resultado: #(canais, objetos com canais, slots, materiais, faces, objetos pulados, objetos com mapa desconhecido)
+		fn ciRun objs doIt =
+		(
+			local skip = 0
+			local nCh = 0
+			local nChObj = 0
+			local nFaces = 0
+			local nSlots = 0
+			local nMats = 0
+			local skipMaps = 0
+			local mmList = #()
+
+			-- marca os objetos pedidos e junta todos os objetos da cena que dividem a mesma malha
+			local pedidos = #{}
+			for o in objs where isValidNode o do (if ciCanEdit o then pedidos[o.inode.handle] = true else skip += 1)
+			fn cmpH a b = if a[1] < b[1] then -1 else if a[1] > b[1] then 1 else 0
+			local todos = for o in objects where (classOf o.baseObject == Editable_Poly or classOf o.baseObject == Editable_mesh) \
+			              collect #(getHandleByAnim o.baseObject, o)
+			qsort todos cmpH
+			local grupos = #()
+			local grupoDe = #()
+			for i = 1 to todos.count do
+			(
+				if i == 1 or todos[i][1] != todos[i - 1][1] do append grupos #()
+				append grupos[grupos.count] todos[i][2]
+				grupoDe[todos[i][2].inode.handle] = grupos.count
+			)
+			local infoIDs = for g in grupos collect undefined
+			local corrigido = for g in grupos collect false
+			-- cada material e lido uma vez so
+			local mats = #()
+			local matChans = #()
+			local matUnk = #()
+
+			undo "Pcn Tools - Clean Import" doIt
+			(
+				for g = 1 to grupos.count do
+				(
+					local nos = grupos[g]
+					local nPed = (for o in nos where pedidos[o.inode.handle] collect o).count
+					local podeMexer = nPed > 0
+					-- alguma instancia ou referencia com modificador: nao mexe na malha que ela usa
+					for o in nos while podeMexer do if not (ciCanEdit o) do (podeMexer = false; skip += nPed)
+					if podeMexer do
+					(
+						for o in nos where classOf o.material == Multimaterial do appendIfUnique mmList o.material
+
+						-- 1. Material IDs invalidos: so se todas as instancias mostram a mesma coisa depois da troca
+						local mm = nos[1].material
+						local n = 0
+						local trocas = #()
+						local okIDs = classOf mm == Multimaterial
+						if okIDs do n = mm.numsubs
+						for o in nos while okIDs do
+							if classOf o.material != Multimaterial or o.material.numsubs != n or not (ciContig o.material) do okIDs = false
+						if okIDs do
+						(
+							infoIDs[g] = ciFaceIDs nos[1]
+							for k = 1 to infoIDs[g][1].count where infoIDs[g][1][k] > n do append trocas #(ciWrap infoIDs[g][1][k] n, infoIDs[g][2][k])
+							if trocas.count > 0 do
+							(
+								local vistos = #()
+								for o in nos do appendIfUnique vistos o.material
+								for m in vistos while okIDs do if ciByID m do okIDs = false
+								if okIDs then
+								(
+									corrigido[g] = true
+									for t in trocas do nFaces += t[2].numberSet
+								)
+								else trocas = #()
+							)
+						)
+
+						-- 2. canais de mapa sem uso (2 em diante; o 1 e a cor de vertice nunca saem)
+						local usados = #()
+						local okMapas = true
+						for o in nos while okMapas do
+						(
+							if o.material == undefined then okMapas = false
+							else
+							(
+								local k = findItem mats o.material
+								if k == 0 do
+								(
+									local cs = #()
+									local unk = #(false)
+									ciScanMat o.material cs unk
+									append mats o.material
+									append matChans cs
+									append matUnk unk[1]
+									k = mats.count
+								)
+								if matUnk[k] then okMapas = false
+								else for c in matChans[k] do appendIfUnique usados c
+							)
+						)
+						local no1 = nos[1]
+						local poly = ciIsPoly no1
+						local rem = #()
+						if not okMapas then skipMaps += nPed
+						else
+						(
+							local nm = if poly then polyop.getNumMaps no1 else meshop.getNumMaps no1
+							for ch = 2 to nm - 1 where (findItem usados ch) == 0 do
+								if (if poly then polyop.getMapSupport no1 ch else meshop.getMapSupport no1 ch) do append rem ch
+							if rem.count > 0 do
+							(
+								nCh += rem.count
+								nChObj += nos.count
+							)
+						)
+
+						if doIt and (trocas.count > 0 or rem.count > 0) do
+						(
+							-- a troca entra no Ctrl+Z; a limpeza da copia nao precisa entrar
+							local nova = copy no1.baseObject
+							for o in nos do o.baseObject = nova
+							undo off
+							(
+								for t in trocas do
+								(
+									if poly then polyop.setFaceMatID no1 t[2] t[1]
+									else for f in t[2] do setFaceMatID no1 f t[1]
+								)
+								if rem.count > 0 do
+								(
+									for ch in rem do (if poly then polyop.setMapSupport no1 ch false else meshop.setMapSupport no1 ch false)
+									local nm = if poly then polyop.getNumMaps no1 else meshop.getNumMaps no1
+									local hi = 1
+									for ch = 2 to nm - 1 do if (if poly then polyop.getMapSupport no1 ch else meshop.getMapSupport no1 ch) do hi = ch
+									if poly then polyop.setNumMaps no1 (hi + 1) keep:true else meshop.setNumMaps no1 (hi + 1) keep:true
+								)
+								if not poly do update no1
+							)
+						)
+					)
+				)
+
+				-- 3. slots de Multi/Sub sem uso (os numeros dos IDs ficam iguais)
+				-- objetos da cena separados por material numa passada so (varrer a cena para cada material era lento)
+				local porMat = if mmList.count == 0 then #() else (for o in objects where classOf o.material == Multimaterial collect #(getHandleByAnim o.material, o))
+				qsort porMat cmpH
+				local matDe = #()
+				local usersDe = #()
+				for i = 1 to porMat.count do
+				(
+					if i == 1 or porMat[i][1] != porMat[i - 1][1] do (append matDe porMat[i][2].material; append usersDe #())
+					append usersDe[usersDe.count] porMat[i][2]
+				)
+				for mm in mmList do
+				(
+					-- todos os objetos da CENA com este material (nao so os selecionados) precisam ser legiveis
+					local users = usersDe[findItem matDe mm]
+					local okMat = true
+					for u in users while okMat do if not (ciCanEdit u) do okMat = false
+					-- material usado dentro de outro material: nao mexe
+					if okMat do for d in (refs.dependents mm) while okMat do if superclassOf d == material and d != mm do okMat = false
+					if okMat do
+					(
+						local n = mm.numsubs
+						local contig = ciContig mm
+						local usedAll = #{}
+						local slotIDs = for i = 1 to n collect mm.materialIDList[i]
+						for u in users while okMat do
+						(
+							local g = grupoDe[u.inode.handle]
+							if infoIDs[g] == undefined do infoIDs[g] = ciFaceIDs u
+							for id in infoIDs[g][1] while okMat do
+							(
+								if (findItem slotIDs id) > 0 then usedAll[id] = true
+								-- ID invalida que nao foi corrigida: tirar slots mudaria o que ela mostra
+								else if contig and corrigido[g] then usedAll[ciWrap id n] = true
+								else okMat = false
+							)
+						)
+						if okMat do
+						(
+							local keep = for i = 1 to n where (slotIDs[i] > 0 and usedAll[slotIDs[i]]) collect i
+							local nRem = n - keep.count
+							if nRem > 0 and keep.count > 0 do
+							(
+								nSlots += nRem
+								nMats += 1
+								if doIt do
+								(
+									local subs = for i in keep collect mm.materialList[i]
+									local ids = for i in keep collect slotIDs[i]
+									local nms = for i in keep collect (try mm.names[i] catch "")
+									local ena = for i in keep collect (try mm.mapEnabled[i] catch true)
+									mm.numsubs = keep.count
+									for i = 1 to keep.count do
+									(
+										mm.materialIDList[i] = ids[i]
+										mm.materialList[i] = subs[i]
+										try (mm.names[i] = nms[i]) catch()
+										try (mm.mapEnabled[i] = ena[i]) catch()
+									)
+								)
+							)
+						)
+					)
+				)
+			)
+			#(nCh, nChObj, nSlots, nMats, nFaces, skip, skipMaps)
+		),
+		fn ciFill txt r =
+		(
+			local t = txt
+			t = substituteString t "{ch}" (r[1] as string)
+			t = substituteString t "{chObj}" (r[2] as string)
+			t = substituteString t "{slots}" (r[3] as string)
+			t = substituteString t "{mats}" (r[4] as string)
+			t = substituteString t "{faces}" (r[5] as string)
+			t = substituteString t "{skip}" ((r[6] + r[7]) as string)
+			t
 		),
 
 		-- ---------- importacao ----------
@@ -1315,7 +1654,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 			)
 			res
 		),
-		fn clEmptyGroups = for o in objects where isGroupHead o and o.children.count == 0 collect o,
+		fn clEmptyGroups = for o in objects where PcnTools_isEmptyHead o collect o,
 		fn clIsEmpty o =
 		(
 			local b = classOf o.baseObject
@@ -1435,7 +1774,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		           "pvCenterTip_tt", \
 		           "colMapsTip_tt", \
 		           "colOtherTip_tt", \
-		           "colMaxTip_tt", "cpRefresh_tt", "gRef_tt"),
+		           "colMaxTip_tt", "cpRefresh_tt", "gRef_tt", "ciBtn_tt", "ciSel_tt"),
 		ttEn = #("Choose one or more files (DWG, DXF, SKP, RVT, FBX, MAX, OBJ, 3DS, STL). The 3ds Max import window opens for the first file; the others use the same options.", \
 		           "Imports every supported file found in a folder, one after another.", \
 		           "Copy the drawing in your CAD (Ctrl+C in AutoCAD, ZWCAD, DraftSight...) and click here to paste it into Max, already cleaned. Also works with a DWG/DXF file copied in Windows Explorer.", \
@@ -1502,7 +1841,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		           "Pivot at the center of each selected object.", \
 		           "Copies every file the scene uses into a 'maps' folder next to the saved .max.", \
 		           "Choose a folder: copies every file the scene uses into folder\\maps, ready to zip and send.", \
-		           "Also saves a copy of the .max in the chosen folder, already pointing to the copied files. Your open scene stays the same.", "Shows the copies made in other Max windows.", "Updates the list. Use it after importing or deleting grids."),
+		           "Also saves a copy of the .max in the chosen folder, already pointing to the copied files. Your open scene stays the same.", "Shows the copies made in other Max windows.", "Updates the list. Use it after importing or deleting grids.", "Removes unused UV/map channels, unused Multi/Sub slots and fixes invalid Material IDs. Analyzes first and asks before changing anything. Ctrl+Z undoes it.", "On: only the selected objects. Off: every Editable Poly / Mesh in the scene."),
 		ttPt = #("Escolha um ou mais arquivos (DWG, DXF, SKP, RVT, FBX, MAX, OBJ, 3DS, STL). A janela de importação do 3ds Max abre no primeiro; os outros usam as mesmas opções.", \
 		           "Importa todos os arquivos compatíveis de uma pasta, um depois do outro.", \
 		           "Copie o desenho no seu CAD (Ctrl+C no AutoCAD, ZWCAD, DraftSight...) e clique aqui para colar no Max, já limpo. Funciona também com um DWG/DXF copiado no Windows Explorer.", \
@@ -1569,7 +1908,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		           "Pivô no centro de cada objeto selecionado.", \
 		           "Copia todos os arquivos que a cena usa para uma pasta 'maps' ao lado do .max salvo.", \
 		           "Escolha uma pasta: copia todos os arquivos que a cena usa para pasta\\maps, pronta para zipar e enviar.", \
-		           "Salva também uma cópia do .max na pasta escolhida, já apontando para os arquivos copiados. A sua cena aberta continua a mesma.", "Mostra as cópias feitas em outras janelas do Max.", "Atualiza a lista. Use depois de importar ou apagar grids."),
+		           "Salva também uma cópia do .max na pasta escolhida, já apontando para os arquivos copiados. A sua cena aberta continua a mesma.", "Mostra as cópias feitas em outras janelas do Max.", "Atualiza a lista. Use depois de importar ou apagar grids.", "Remove canais de UV sem uso, slots de Multi/Sub sem uso e corrige Material IDs inválidos. Analisa antes e pergunta antes de mudar algo. Ctrl+Z desfaz.", "Ligado: só os objetos selecionados. Desligado: todos os Editable Poly / Mesh da cena."),
 		ttEs = #("Elija uno o más archivos (DWG, DXF, SKP, RVT, FBX, MAX, OBJ, 3DS, STL). La ventana de importación de 3ds Max se abre en el primero; los demás usan las mismas opciones.", \
 		           "Importa todos los archivos compatibles de una carpeta, uno tras otro.", \
 		           "Copie el dibujo en su CAD (Ctrl+C en AutoCAD, ZWCAD, DraftSight...) y haga clic aquí para pegarlo en Max, ya limpio. También funciona con un DWG/DXF copiado en el Explorador de Windows.", \
@@ -1636,7 +1975,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		           "Pivote en el centro de cada objeto seleccionado.", \
 		           "Copia todos los archivos que usa la escena a una carpeta 'maps' junto al .max guardado.", \
 		           "Elija una carpeta: copia todos los archivos que usa la escena a carpeta\\maps, lista para comprimir y enviar.", \
-		           "Guarda también una copia del .max en la carpeta elegida, apuntando a los archivos copiados. Su escena abierta sigue igual.", "Muestra las copias hechas en otras ventanas de Max.", "Actualiza la lista. Úsalo después de importar o borrar grids."),
+		           "Guarda también una copia del .max en la carpeta elegida, apuntando a los archivos copiados. Su escena abierta sigue igual.", "Muestra las copias hechas en otras ventanas de Max.", "Actualiza la lista. Úsalo después de importar o borrar grids.", "Elimina canales de UV sin uso, slots de Multi/Sub sin uso y corrige Material IDs inválidos. Analiza antes y pregunta antes de cambiar nada. Ctrl+Z lo deshace.", "Activado: solo los objetos seleccionados. Desactivado: todos los Editable Poly / Mesh de la escena."),
 		ttIt = #("Scegli uno o più file (DWG, DXF, SKP, RVT, FBX, MAX, OBJ, 3DS, STL). La finestra di importazione di 3ds Max si apre per il primo file; gli altri usano le stesse opzioni.", \
 		       "Importa tutti i file compatibili di una cartella, uno dopo l'altro.", \
 		       "Copia il disegno nel tuo CAD (Ctrl+C in AutoCAD, ZWCAD, DraftSight...) e clicca qui per incollarlo in Max, già pulito. Funziona anche con un DWG/DXF copiato in Esplora risorse.", \
@@ -1703,7 +2042,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Pivot al centro di ogni oggetto selezionato.", \
 		       "Copia tutti i file usati dalla scena in una cartella 'maps' accanto al .max salvato.", \
 		       "Scegli una cartella: copia tutti i file usati dalla scena in cartella\\maps, pronta da comprimere e inviare.", \
-		       "Salva anche una copia del .max nella cartella scelta, che punta già ai file copiati. La scena aperta resta uguale.", "Mostra le copie fatte in altre finestre di Max.", "Aggiorna l'elenco. Usalo dopo aver importato o eliminato griglie."),
+		       "Salva anche una copia del .max nella cartella scelta, che punta già ai file copiati. La scena aperta resta uguale.", "Mostra le copie fatte in altre finestre di Max.", "Aggiorna l'elenco. Usalo dopo aver importato o eliminato griglie.", "Rimuove canali UV inutilizzati, slot Multi/Sub inutilizzati e corregge Material ID non validi. Analizza prima e chiede prima di cambiare. Ctrl+Z annulla.", "Attivo: solo gli oggetti selezionati. Disattivo: tutti gli Editable Poly / Mesh della scena."),
 		ttRu = #("Выберите один или несколько файлов (DWG, DXF, SKP, RVT, FBX, MAX, OBJ, 3DS, STL). Окно импорта 3ds Max открывается для первого файла; остальные используют те же настройки.", \
 		       "Импортирует все поддерживаемые файлы из папки, один за другим.", \
 		       "Скопируйте чертеж в CAD (Ctrl+C в AutoCAD, ZWCAD, DraftSight...) и нажмите здесь, чтобы вставить его в Max уже очищенным. Работает и с DWG/DXF, скопированным в Проводнике Windows.", \
@@ -1770,7 +2109,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		       "Опорная точка в центре каждого выделенного объекта.", \
 		       "Копирует все файлы сцены в папку 'maps' рядом с сохраненным .max.", \
 		       "Выберите папку: копирует все файлы сцены в папка\\maps, готовую для архивации и отправки.", \
-		       "Также сохраняет копию .max в выбранной папке, уже указывающую на скопированные файлы. Открытая сцена остается прежней.", "Показывает копии, сделанные в других окнах Max.", "Обновляет список. Используйте после импорта или удаления сеток."),
+		       "Также сохраняет копию .max в выбранной папке, уже указывающую на скопированные файлы. Открытая сцена остается прежней.", "Показывает копии, сделанные в других окнах Max.", "Обновляет список. Используйте после импорта или удаления сеток.", "Удаляет неиспользуемые UV-каналы и слоты Multi/Sub, исправляет неверные Material ID. Сначала анализирует и спрашивает. Ctrl+Z отменяет.", "Вкл.: только выделенные объекты. Выкл.: все Editable Poly / Mesh в сцене."),
 
 		-- tooltips em uma linha so: dentro do painel o Max mostra apenas a primeira linha quando ha quebra
 		-- (testado no 2025 e 2027). Limite do Max: ~255 caracteres; todos os textos ficam abaixo disso.
@@ -1863,7 +2202,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 	PcnTools.loadLang()
 
 	-- funcoes globais: as janelas (rollouts) usam estas funcoes depois que o arquivo termina de carregar
-	global PcnTools_uiScale, PcnTools_bmpScale, PcnTools_uiBg
+	global PcnTools_uiScale, PcnTools_bmpScale, PcnTools_uiBg, PcnTools_imgGain, PcnTools_gainCor, PcnTools_gainAttr
 	-- escala da tela (125%, 150%...)
 	fn PcnTools_uiScale =
 	(
@@ -1883,17 +2222,17 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 
 	-- ---------- icones dos botoes (PNG embutido em base64; nenhum arquivo extra) ----------
 	global PcnTools_IconB64 = ""
-	PcnTools_IconB64 += "iVBORw0KGgoAAAANSUhEUgAAAIAAAABgCAYAAADVenpJAABQWElEQVR42u29d3hc1dE//plz792qbnVbkiXLNtimxaY3CWJCjbFBojeDbQjGlIQQSGClUJIAL2AIxQZMbxIhoYQOEt0GG4yxsVHXquyqSytp2733zO+P3bVXsmxMwvt+3zc/zvNcP/LdO7fMOWdmzsxn5gDjGjOIq8oUAOB1xy/kz36xCAC4qkxhBuF7GjMLZlaZWampYbWmpkZl5u+l24P77uk9qKyKFYy9PnIOe3YPZqboN2w/XC6XwH9y46oyhT89ZjIAcM3RKgDwp8f9jT877sGx546ZHBsgE3X+j9CBu7zvtm0tha2dPWu2bt2auPM9OdrJO9oZr/GiM17jsvhz3zcQqqqqlF3/xsr/yr6LTLrxxx7xW90+q9cNOwFlHa+dv5gOeeft6O+bAIQAgEo/MHjdccdD8sPIH57NjGEAIALHXoKI5Off1OflZqZfaprmoQLkA+jFvNy0p4mImZmIiH/ozK+trRXMzB1dAy+a0sw3zbQVYz6QmUDE1eUwAYgzX+cFZgArRr77rgQscfrf+BPVgXs9a2tfqi4nAwDgYoFKkuM7v7y83Ozo8KU7Eqyn6EboACmZNKtlk6/P92phIXlj37mrd/1Xv3MX91MiPCZztyLve97nex5SpvD6uRoA8GfHLeG18z8BAI6KPJfLJWJ/89r5n/Da4xYDAK+fqzFHVUVshtY3H9/V5wu2dPaOtrg9rze3edcNjOjc0dX/fk9PT+IPGZlxH6ECQGt7z6ru/mFzW4uncKy0idxv7lLWyl7mC8qqef1Jd3zNh5z+G55RPN2cMW2aefCpV/KJt3/Jp1fxxvJX+JKjL2Db9oEzbnY3ujvObu3o9Wxr8vC6jXW8/ptG3tbk4TZvf09LR/fFAFDFO0uCXX0XMytxqkT8UKn3fZIVABoa2qZ39Y/s19TUtl9jm3ff4eHQvjXNzbY46UATHBPfk9edOmn8y27X6+tOnbQL8UPfud2Tvb2+YGfXwPPxv/d5PHO8vUPBxpbOF/ZUjDKzqKqqUmKd39DUuTRoMn9b13Jy/MyIdeKChwMl5dVm78L7m3nuMeVcPCXHnF441dhr1n6896z9eEZhoVk8Jds84KiFvGDld1z+ojl46qPBE2IDIPZOre3dZ3T2+Li1o5dbO3r0tV9u1Z9+8S396Rff1F995zPu6Pax29O7ePx3xHjV4PbepjNvaXR7z97pPX+AKox9d5Pbe2OT23sbAOzKlmrs709ubO30tHn6wo2tXn9jq2e0o2sw3NLRs2ltXV3S96uAtfOXQVU/xdzXNwMbVKJ5fYhqBebITCGiIAAJoI/Xr9cwd66Br0+cjqBZAmANERlNbu/ysGEa+dmpZ57wKJ+flIg7pY62SStwTNtd7WcnpaT/ramp87dFRdT6PWJ0zG/f1jcfmp2btaq9zXPTrBlTX2NmlSgqxqNNWm2t/jAeHwmJk9Xp84udekj42zYKGRqJ3FOawpE/jy0zjzMHdbUlMSxeU1U0xnWI7PD50oe7fQ/qpuSsjEkSYDUrYxJ0XUe7pxvDIyPml19vodkzi+519/a+lZ9OHS6XS1RUVDARydbBwVTTF/jV4KA/GZKvBvAsAG5q7bzAanPsB9BoIOR/gYg27040x76vzdNXwcw3EpFs8/RqeTnp10YnphlPq40IxSBh18N6mWIXn+thRfX5BxS7JeGF/JSstka3txPMKkiYxExMYKvVKsOh0Ld2jS9QITEXNvwWnx79Fzr8w9W8ucoSmrHoV0R0pj9sZgNASDe9zPy8te6lB2jOvDB/dvQSJDmvR4BrADwaYTKOMEL+GpeLxTeqXBUOCpstGRkn/gIVU6Zc85v27kckFLE/gFYAtLuPb27zXC8Zmf6hkbtSUtLeHhgcfLV4au7NdXWvW4koNIYGAJ1Pzcyf3tbYd2j2W9vOnfHal8ez2VdH3R+uBkwDGUcvhZI+i4/fP02cMMuxcYbtmz9R4r5dfD4TAIWIDE+vb4HJSJXhsKEoQvX7A1AUBQ6HHaYpYbdZlaGhISNkSKfVsJQBuKeioiImJQ1zMHg6CEp/X/9pDqfjxUa3dx8i+qax1ZMLsNc0jcOtmuWqxkZvMYDuiQbBju/vut5ms7r8vsA8U4ZGHUmJW9o6e5mIfjt+EDCDQYBu6t6ZmXme2L02bvQck56jXSAEbNIkAEwshIQ0yDCMKWBcPWJarhZ02DtLMSDmhfMvWRcyuDw0c9FaQXSDbnCXpigFmqIU6AZ3CaIbQjMXrQ0ZXBbOvGgd+uTBdOg7F9fW1kY6k+BjUEZlJUlBos6WDCgCkIytwG9SbDarIKH4dmfwEJFR39x5vKJotxHEeZm5WY26rjflZU9aAAAzZpwYmmgp+m1j20kheWhfT+OGcx7/1TxsuvNY4W/fhLxFdyC/fCVC3fXYfM8vxOOXHoDOLR+fZibs491W314+RooY+s9GRgPs7vBC1w047HaMjPjR4emGqiiQUkIIAZ9vhE02DgCA2tpaRCUjJORiIUSb1W5tASAF4TwAUFXFD6J5uqFDVbUExUbFRMTV1dVios5vcnv/MHVK5m39A76jCwoyNhQWTt7W199/oKppv27z9N4RlX478UBVhIWZadX69Roz0/7754xOyUp5oHBK9l3TCrLvKuo44ZQi9wk50wpy76IRz19BGLJKloLrVlrpyH8O6Nnn5VkUvMASfoumZILYoylgTQGD2GPRlEyW8FsUVAXzL8ino97s4bqVVpSUxKbis+kZWQfX19fPfvFFHBHw4/ZuL5a9uYRWt7YX3BwYGfFaRHhdTOROIPbN71q9RVar5VXd0B82mS82pfzcatEc9V4+hD/KT+XPTzyMCMzj1uQUtn3Y1zNw6qSsnNpbVz6MX570C+54/U/48vZj8OUdx6L1Hy6c8POj+M/3PYrc/KJPPZ6+Mk043hozAJhJVRV09/Thk3VfYcPX3+LTLzZi"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "ys5GQ329/Ft1Fb/x+j8Xzpo16w8VFRX+SMqg+BJCvDMw0GtMnjxZ/qqqK9wdnPSsbipdFRVgItKbWjrPYwlMm5r9iMvlEhQpzkEAfM2tnjVqZtYJtrdevjrZNNBx2LHfcHrmnRQIaBBKe8QSgrRYNQ6FQk+bZn7vdj8AGcaDU6cXfDe4fPGvktMn3e8bGr41/Tc3/AG/uWGMgVNTU6OWlJTI1tYeDWQmVFdXR/SXi4gqwa823nfKEWbdL2syj/rw2sylLyf/ExqEHcM69AQFSqYTKSCMjDecpk+f3lcBXDlw9aVXpSQl3O0bGr4l/Tc33Dj++TGd3eTueo+FvgQYk2CpSCmHiwsLgwBiKePrAOCZ83YYhg3NnT6h0OQx0HEr/d4y5BN1dWy1Orz7KYbqaw07XE1ub3KT2xNubPXCYtGUsB7O9XiaPGlZU+6BRDKAcwHAofENg6oqmJnOfR53f/XS2euqqlhZcmlGwamnnMiXLF2Khvo6pKamgpnpt9ffQFu3fjtpw5avkysrK0eig6wRwJLWju6a5nbvC4VTsh4CcDsA0EXA5s2bLSCxnMAfxTKhKysrQUTsArgSuHhw2VkHOWzOTwYt9r/mHXvs1U1N7lulomYU52cv3bWvxOUSrRddlJV+z22XOJ2OPw4PDNyU9MATN7PLpVIEsoWamhq1tLTU2GVsoKKSB6+8pCLFrt70pVJYdfE+v315ejDsBBQwKUwEYjbZlIoC4Iu/L6Yv48Oqm5nTJj3x2ObsTWtzhsNGRdJf11TGQpoTQaAbWrw3hhF8ZNbUqZ7txZVavWscTufJo/6Rf0CSRgRpcsQ+UAiSCQJg3el0nugfHV1blJ9zeoy2obnzREWFrTAv9yUA5BnmjGCv1/HFF5sH9jt4n0mgcGi4Wx/Jzk5Xp0xJ7nvyybecB5fsnTIzP78jOqji6eNbZnp6dudRR5fw2eeeJ1JTU8nd2mI8+MD9VF9Xt6msbOEhq1ev3p7evgVQ7e7uGwFzACx8UNRTAoa5LEGjj0zTrAkMZy+fM4fCE/SBiooKObjikmdUTds74ZBj5rZkHKhhmr1CgrO72vXLDj00T4/ZGzvxtKmtZ4P/nr/w0LJzbv6KOaV1w9ZcZiZ3b+/kzW53GjPT6ChPbmzsT66pqVG7u0cOaHR7XmZmwQBVlZUpgysu+bL/yqV3js/i/V5nDUCejR7n4KXnf9r/xBpvfb//RX79dWtTq+fhpjbPswDQ3Ob5R2Ord2Uk9t5V0+ju/HUsAyaW6dPa6i3y9PieaGnveaOx1fNmo9vz1pij1fNmS3v3G55e3zPNHT17jZUonrsaWzof6+z0ZTDzzfXuruJWr7eImW+sq6tLamjtmes3+Ma6ujprQ3Pnibpu3trQ2jlvO/+i9A0NnsyQad7xrdszZ9OmbfuGTL61pOTn76emZnBW1mTOzy/ilJR03muvffj8Cy/5w+740tTWdV5Le/dLjV5vVkNr57IGt2fO92VYN7uuTGm+4AJbXWvXtJaO7t7mti7Z3N7F7s7egcY2774T5W5SJLjT7QLMnxXn5yxoaul8jgQNtzRu+1Xh9Flvm6Z8x6bKlc6UjNd6+/qeCsvQm/nZU573dHWvm16Q+9uJOnS3YITd5NZtZk5Lbu+ZNGVKRkNTU2eeEEIUFua0tLZ6i0JCD8/Iy2tvaOuebmHhz89P79yTdf2etNaenlwZkplkUFdeQcZ1DS3djwM6iqdOvqjO7f6Lxpa9cnOyF7S39t0obMaxk5KSSgb6B+8qKsptnYD+ty3tXY8Zuk55ebmLm+ua/1paetRZCQmJF5qmkWwYRvMJJ5z0z4cfvv9+IuoZ//67y+7Z01xDrquztiSmHipMUjlSSZA7OfDZYXG+l4lLpLtcsRKtYvsMi4YNq6oigNDdATP4/2GoN1YPoKamZrfH/2Suf3zLyclxzJw5M/eHYjTiysSKPZGm/N+U8v9vF4L4V9KlY6nW/24Z9X8hqXKXx79aMj6GuP5fCUCImxlxH/ovVarYzvC6ut4kZk5l5tTGxv7kOCaIPbyPMm42iB/4Hj+I/ocM0O+7lplFTU1E0rhcLlETncn/agWQ72v/Dh5BBYBdWfjRPHXe0/r0sfNud/dRwqI8/9Xm7wRLRnZODje3dS8mojd2p7PHF3pyuz1zTCHUWCLI7go8/Tv0Md3a6PYcZLdZL9PDRoJpmjtsFWZSVIVVRQmMjAYfJqKPdqWP4yzs7c+orKyUzcw2S8/gnXoo+BKA93+sMnPj8QhBu0UxdKTvhEfQACmRPh6PoK5fv15LzZj8G6vdlhsOBEPMrCenpIrBgYHa4sLcN/a81h3JplbPGc6EpOsCAf90m9WSEA6FwAwoigIS9LfuvuG60ZGRewoLch6faHkX+39zZ+/edot2Uzis/0JhJk/P0PuBYPCPRPT1nhSn+iH00boE5ndNnoOtVutHutDeDUP2CU0I0nVLJGnEGtLDLNluTXE6qba+2fNzIqoZ34mxb9q6tXlqQmrKtdI0jpRSKsz8uXR790mbnD3X0+mp2o1UEQCoFkBJLNJcARxdAoHYyVrggwqYYwzpnfEIl+0pHoG2dXSka4bo1DSNExOTLCkJEfyEt9eHEb+/XBj6NlgsxMxSEUJVVM00A0P1LS0tRklJiUlE7HKxqKwk2dTq+c5qdzSN+P2vC6FakxITCQCGh4ZgShlMdNpLA8HAQdMKcqbE5+gzM1VUVNDpZ184Mz01bQUJKgf43WF/8PeKaup2i+MWgjhRSvnyoM93197T8rbEVcjaJb3f13mTogjd4syq3BX9dj9CS+cz5HBOyiw/8mHHPgecjfueuIyAbgDgx5CCgw9/BB2fPNc8a/gMmMP2ovzcU+Lr9cU6v6G588TEROc/wobZGA6FXwUkC0U9KSU5ZbbfP4pwOHRoYV722lhBjbjVGP9QJHGMf02tnvtBlLl+7YdnvhYuOzxswfmhAEywJEUIRTJ01Q6ySlQ/eQbe27ChKclZ"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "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"
-	PcnTools_IconB64 += "PjT8U/s/OAA6O30ZgfDIZ9Om5ha3dHbOkjpdX1SQcx4zK1811617orcqTyczk3WJ5IwUBH1BQxr68fce7HrvJxb+B6iAeDyAqeNCItqnsbXzssHO0BVrhzfsZaoy00YWTs5MwWd3vRtee/s7qpZguw0/oCj0T+1/Z1OYmRITreGBodEkzWI51DSNaQAlSiBLN0IzNtDmgvXVnyoNL38jAgN+fP3YWnHQ1aWwJ9uss9X9Hvmqem3gJzb+B7iCsYs05ivX31LNujz9tWXPhAeb+rTj7ys3CkpmKL6OwTrd1rnv6nmr9Z/Y+B8wAMbhAWTV5s2WjJ4e+SK9f6AjK/nj8KBfDDT3ImduPgCCf2D04vsOuWnNTyz8D7ABYniA0tJSozKS307lc+aEa2tr5f0lN3824h34hZpg+Shrvykd4ZHQRn/f6JL7DrlpzU9Lwf8ftPg8gMs++lPqv1P+/af2v6/9fyoeACL4j/NmAAAAAElFTkSuQmCC"
-	global PcnTools_IconNames = #("allVisible", "analyze", "broom", "byLayer", "byMat", "byName", "clear", "collectMaps", "collectOther", "delMat", "disable", "duplicates", "enable", "folderImport", "gridFromObj", "hideAll", "hideSel", "hideSelected", "hideUnselected", "import", "invert", "invertHidden", "noMat", "offViewport", "openFolder", "paste", "pivotBase", "pivotCenter", "random", "refresh", "relink", "selAll", "selGrid", "selNone", "selectObjs", "showAll", "showSel", "trash", "unhideAll", "unhideSel", "useGrid")
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "QulX0YqKClLJFFLHgbgCpqIiKm+oqNA4BWP7Rxz9R9fgsSnx+FXZZVVl3OjM0QhqYvKOUsD7OvfR6kFU6P9XIKbQYVSfeB03cfy76RNxNAqOK22OhriAY1AOwrbsRzHscLvdlqampn6X200tR81wAMoTBDTH+9t/sv0SwQbC0Tgqw1E7+ZfqtQfil6aP6+MPtLVlZJvTLo5IEhO5Jujjs49LH99obz9LFAwLVVVmugfgBGGHHPS/WlxcwHQX/cD28hUAqMnuXG0wmS4JBdnKH8XWFpToDUYUDga/DPq6rxwzZox8VFV2zC7hrq2PnYV4biFVVS1/xHE7qKIuWzLx4W8TVdDHwi9tvzhYO8a3uOwZ+041AB6owmaIqlvrW4YnpaUaAx43UEGgWZZU2NbVXosQCifKjQegb7v376ZniHd+k915tcjp/ubq6bX6A0FW+GPq47UKVldr29fWjp5lep1+QcAf+F4l5GOtA2S5FKVmfBx8fcVm9eOqj8xr1r4IFRWI2TgwQc6NTU0WivVXhcOhRYTgnSqJcDynZyJ4GgyFh3OYW8llZ2cgAEdc+NN/qAEqqy7D1Qip9/z0xDJeFBZIQel7QqiWPwYyVZds2HD39idXPIvQPDZFVJdVEybp+0+0/0AwGQt71mhzzsIYCQihNXG9w2GdyKRYTKggirp0SZIVVmm93iDIinzAGXBPmTRixBEVOAxHS9/kaj0rUTp2JMSNMVod3VcA5t7dtfcg9PS4FabIiVIwgZSUFP7Uk8aAqkq3FOZkrEw0zzq0D3a8YjIabwj7I+cUFWVtTMzP9cyfns+k0h2dQtL3WXfeM0UzeImtKRjbJ1jXijkytTg//+fEdCG3Y4jTB3uHWOgQlJzbGf2t/5qAsf1KVEkWb6l8RTDqblCDkXOenVTeL/97tj06jhPFGjkk/WPJxEfmxdMcrf32NAanXTS16LjNwGLWU9yI0SdN4njuYSki5yEAIuqELkmSHs+3ZmxgcoBELobsdk+aAuFGoHADNuAfZInjFdnLGUTze6IgnhAKh9qBGWYgrCJmLImA6nQ6IkUi+wwCvUGWDbrB0htF87smg1gcDAUdsgKmmOyZWe+QxPRWqzXImrS9vT09rHK1B+ttlh53L9GLAtOL90GSFTUlyYRGjxwa4o3cyMKMjLg+Xtv7N7d2nJGUlPJ9h6vrjNHD8zcz+TfUrOLQ9JvC7ntuvTtFiTzTmzvkje5591yOff6ZJSW538aleVEC0LfzPPebrd/XbCopceMJExbKd3xA0y8Z6h6Ta5K/2OUxnFK1O8lpygT09kWor1O00Ty3Wl20qfJMQ4rxu1C3d8rzZz32/YJty4QcXzvtyUvjlo64K7J4a+WtRKEn8SJ/q6KqZz0/qXwjS/u3Sa+kHKn9UkxiXigUdAQlSD1S++Xk5GjSqr662DteLizIWtjR4f5LrjXt9+y3VmfPIznZqZVNdsfKYUW5tyTKMphNoGbrK6uyc2RWAbNN0LBjh+PsjBzhBoxBT1S2VKCIYkyAKEhRlHygcI9fFe8RKfgHS//ZltrzklJz/qjIoj7fHGkBigEzMQklNDE9Mzdgyo82l3uWIkVS2cjX63U8IQndTynoBY7z9HoVSVJMRpEbqI8HldC7ens9m+Kdv33hQpiwfHnYs/iWRSlm4zPeIPpT6gPlDzReNX8kcGgRAHw72BqorKyMVu8FdOmqBW86I3Dxyz+ncEYd1gcjsA0BqBEvwKWv0a+zJLhi+QJQRtdEFVsYweKIN7iFdT77e9n4BcrC7cv55SMWRu7cUnl3xrCcZzrrnfNVWfkcY3Q3AGxkO4WjtP85X9qS1oPK6c8d4n9RUTU91WDtFxVXxkApGdrZ7VsfUek0u8P9LKJUklVa6uryrUOAThjIhfsEQTyHRcZClm/fzi8YP55ppNiHX+z78OZTaoDgH9CZ2++3HdxVAoasm3WE9nVTPH1NTY1mw3fBpBHes16kuYCB//ZWdFdixg1tbYUIcVr6+HOiqqf6A0HK2L6mg4mBtZDK8dqFZAU8EYUaM1JPSjDTjtu9nYwQVGtrllWrOK3zF92yKCUlZanX638sZcnyRxjbbwL4igBcHvt8wraQkmBICWkCpXsoN+tEuEKVYTkA3uMJgcgj4BGCiBqBEoThnk4jZABCjgpK1UqoZJPCKQhg1V2bHx2F9cIVCCGms5Tv/L7iOkte2jPdDR2PLZ34yKt3bnl0KKWatTJUlFaodnuvVpTE9qvpLMUnn4wCpS/RDoR0+vlTzc8cq/0YmMWzSjtEJeB+ekjhN+sczou+JggsQ3IOTup05J5CwfjXqHn8IXlloiRQk8mXr6d0bjXg2avpVxyCXWuuQ3eVr/WkueTF9Vm6jn1M5Ah6e5q2vei/h9DSU0rJrJW0wGQGSzhIShDCphv+QU8WZOi9e/Tets4xYwjX3pmhUnVg+sN2JKzzFV6AJG8PDGvcBcbeHjC37UXB4qEmJhMoBcClFYd0w8yCt3ruXDS3ujra+amHOr/ptdf0cOONErQ4Gc8bALbTCxkFkRvX2NIh1/X4Ul7ekRQmCuzFAmw1IkhSKVAFAZuuAohAKKYnSiBUTQysUITSUwvTy+/e+pgoK2RDcq5ltdfZ+8KS0x9+pIxWcbDlADmCREFrv6qqKlqzNyo/SGO8F2NNHvJZLdUVSnvp4e1H0bRy4JiRELN4fr69zbe721Ry2hM3XvvXGcH0ZJHoJ7125nUvnd8jj88KBzTzeEpx1DweqX2iVCW2JaycjhQ5CK+JJihFIiyevYo+tcOZ8vFVja+PRUvXVjORY4AajiiQ0UYQB68SEXYRwJMUAuMiCH7uCsLysWPHStMRUiKSdFj6uD6eLfg0c4vYyGedP+WHz6GkrR4yQl7esH8HyVv38cXuRTdfOr2ykomr46bPOzClM+ZWV6vanJ/Q+bS8nA+cdlrMIhdNRwjtiPUcxzhJc/MOPwLuQ5NB/wKiZFOeObzWKIJZoSDyBJJU"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "tNf/bKQgCMyhxNbWcZ5Op38IYZTulb1sD85iC7JtnMZZE9MrCnkiPyftk7DhVBelRLO/t7d1/0bU8X8cJH20MymVMMdlElVd7g/LASrAh/Ey/v3gg/9cZHns/dpg49uA0eVUjdoWxNXJsQhgrFMbGprby8xJ5uoWZ8+lsiR9yI4MEQThYpPZNEny9N7AXP8Tt48JB3IyI11tnTEI9hz+LHreYswgo5yHigrm9fMWLwijzJPOHt+ceZoAQw0VBKi1o1W+bfLkAhYlU+uQRApkp10oEOwUBV1IVmQWUu5IkxzLSzEnJQ0P+HyvlRTlzI9PFXFO0Gh31Esq/XvZhzmmgkwYGw5EpwC9Ebi2btj79sWOdr2A/jy0MKefQUY8/bZtDSl5BZZ7FGRamOx5tyW565XRzBbGlzFvlyf1ihIeAitbulxPTxw9ujuR+ySmzy1Mv5vn8G3hiLRHURirRimCIHTqRN14RVVebely/C0xfTyuATMU1ekMNUQla0LhUDcv8Kx5NUGQgHmJqISIOr2FYvXqQDB0/vDi3LVHEgTtqW0ebUlJeUBRlMmsADzP/9Djcf9p3MiSnUeRIKKaGuDiRzjFwE5mgRomCIpjgCCoHytqKr/LAs2esPzoX/JEHm2lhKYxA0wOcx5ZVaYNLbDuikf0jH+P/X3KxKmXGw3G7HAowDNh1GA8mvE4JhLQ6Y2RkDf4/tChVnZ0Wp8xAxsFDTZHjdlkHsfJ3p+ZLUp8rmZhg9hHFS5pXCAYtJcUWk9jUww7ciZejsSG2d9Jk0bYr6rFqMeqOfVDmmvv0HdOONESje83WCMmPttSW5uck5T+O0TJnZoIA3EveXv8fxk7trBnsPTxtHVNLdONpuRFiiKZFIWZSx5a7HGYo5wghMPB0Muxzv9FouCBA+8/hcEdCWtrdc1JqZOxiniqHVsMtJ2GNp+RYIv/n0SfLL2hrdCYbL7CH5RMLAoLYR2vQTuyjSSbTcGw37+mqEgz6T6sATVWXvecOGLEXRG6adoDkJqknZoJbt+D6IwNT9XWLtENH76YGaIe7cSTPkPZfa2t6XwQ4xEjoovVmEnboAdnHEsvkohjvcs4LLM4ZpLSWLp4tPPjipb+S9CPAOLGGEdYJR8RsYb5Jfke9+kj/wpih0sQuvk8djYgoMlfvnckJctgYB1UA8Axu3mt4ynlS6PCmKOeBxIPUx+X8A1EbM4/atj6X/Er/qvQOACzRTMl6e8KRCLbwl60rnhk1u8dbe1rQYfrhlqtd9oc3e+w9wpy0q9qbux4HkTI5lTcGQ/wxMDEkRZLgdnlarUgAVsNQtIBv79XJxj0w3WcvIdSM83NTeoebBQdK/+6WP5Dj5B/Y0vH9Xm5WXfaWu1X8qA7Jy0jbUGKUTir0e5kUbLOEzF/uQzKBcX52Sti26ejjuRfChYfIS8v6zxHi+tmBdOzsjIyrvN7OmeFCL6TA+7c5vq95xcNHb0UKDGXFOVc12BzMOPPXUOLcvpcxAdYSdGWlha9Xp9mYeGp5N7e3ry8vGDiO8dSqR8vtPVaon962CBwigwZA/3bvbLmn54xmH868ytUqLDFG/T8iAT+ewC8ISQHfuR1whaE4JuwgjeLJn5Xo92hOUMMDG8Szd+o+ddnZ2uxxCwAWCdFIkwWbOFVVWAXC545WP6SSjYChnkCIW1UCXxECGWex2FQyKs8CLcomJqBADsxkwm+tG3f8TbQceKY8RF0nPAUB0g7w4gH/HcKcFWicQfr0PjFzlRUQPguokY+DXlCn0RU7gfmr5D4znGW65jQGoIZg+xorfUn+LcfFUz2DED1xYU5Wigyj4emdfU69nAkMhqLxrFEpYtBDV1PiJgFPPcaJqELgTfcSgidObQoZ2bcTDyeyS/Nv97eNpsDrIvnX9/cviUkydeMG1GknQg+EMyxI6XFVTSsIKvhWPM4A4uz48oElNUZ5RTx+3h0zeNBPBQre3daOeVZNM/EdPubHENGFeewg7QZQQrNba4xhFKmmFUFii0qJp8ihNcCIQoFmAWgziHAOTBGHDv5Sw569o0YMaLfQdpxxNciTM6h1Seqsh507RFVByf4t38qlZ0piXB9JMTkxYSFqOYIBZk3ANIRqF59BXy9fXvjelOCf7rX25sm8gLICh0HKhpOKUkDXn+SIikZHEEplNefhAByEAIj6/zOzs5+LFjLv2BoZlVV1VVlZWVxOYIWUzAWCja+GmblVQ4cOPCVnMG8q6NACH2ZZkpKPD4u8RQxPtPeayYAM5iFuKb4O4I1Tlx6Wcni6Q6Cvt8Ttp8M8fgIbw0vbIIawCzcbiKxxDufee2yc4Suv96dRCFSWl5evrqyspLWt7QUiVjPYvkn63Q6YGcYs82XwWS6krlBBoMB1hDrVFUFKRIhHMeFCJc8GQD6jp1jiE8RRzn3UeP4idNHjAO0j/YqguHEYZnbL32Nvm62wvXhXu18Ow1M9qZjYfpc5JM1N3KX1Da1L+N5LJQUWDX/dFtbxxRB0H0RDof/CUBZtI4RCMFmUa/HqqJOiUTCG3V6fYksy0a3S50wfnyu5todH43Nze2jCccJJQXZRxR0xCqo6RiaWpzPUwBjPP8dOxymk06yRiN9x1BUVKQ3DRnC79uwwb9t14ET0iyWdcUF2ezkbma1dNRYgZe+TqdgDq4lKmim25gDG1HhzQ9vQEwKdxgamh0v63j1ifz8/Bb247HSt7S05EuE/3j71o2nxU5QxXUOR7qgcp+JOl2RFA63U1GMUInFfARAoihTSdIZ9frccCTSpEbIxUOHWtlR4INOBUGJTuEQuZbSaPkRAptK8ZtG8fDyHyazQQjCzD9dCUNY8oPCLu3eB4rKzgZgGg8FvYOA9gV3SDJk7Q4GAs6SQutcEXO3A9ANxYXWK0YPH3lfY1NT/fDivLlet3spJaRuwoS8INNsHQ8rHgRahQlR3+2XfyrdVdfcdhL7bcGCBVqjUSpO8dc37cjLtJw04cQTDnzyj3VjWOcn"
+	PcnTools_IconB64 += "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"
+	PcnTools_IconB64 += "gj5VFwzJJqxC7BTNKBKlT3GKLioqerEl58KlsH25nN/Z9Izqc87RJWfsh55eBFBKAJjwq3/+LFsm7tQIA8CQhM0IMIscCwaO60HADZ5/rAx93jE2WwM7puY8e6uNCYVWdG6rLkO8/hus18fNpv9jCiFC6UeIx7/T2C5Hn+Zk7F+/fv0dIhJXc4Ssa29vX2KyZL5Bhcgb2cXFa43J+md7Q96tgx2WQSj5vSDqzuE8bjNh5zSytvV6kkSLZb8Ulpaj6ajPgipOoFQPLwDA18wqkdOWpYMZHkefqZxWbxZotm8b/99AfNv0n1bCHAssv/9KnnExbKKH8y+Nj/ArfsV/Hf1HR3z1fbQxozGQwy1j/h17gF/xv0N/sesxTJ6iE+3hhWX2ACEJNnmDnhQk8ExWkBGSA3Zex0xjIY9tp5KSeWOj3cEcQu8fqA7+Ff87RAlgQLx+HgFhIk8Sc8Jh4WGJClRWWdAA+PGjm9HuxDBtBoNVF5AcmXLIM5ofYA+gAmj2AH4f3AqAtNDlv+L/HkQJIDaqBQRnEAJDOwLgCbB4/XpO+90XBsUkAJdhhhQWDFmTOCVwiyPZA2Dg0iglyceyB/gV/zv0mwKcPvATAj1l48iQ0uEwPklHUzUCiCB3TQNsf28nbhZR/+PKNQbCRayCoEtRVPVOCmoaABqBKNxLQNUjigopofdyojBMURRDUtIIsbS0NHQsnfyv+K9Cc0Q0PPal8rtdbepuSVaJw6O0M58rdrF79mx3u7rr0S/p79m7icXr6aEp9U1tmti0tdU1oikmyGGBjhpsTi1MzEGb7fr65raPoRzwks8+O3Rcyq/43yIeJaM3IF/M+rvTr3bMr6YVmxqVb1VKVXaxe/asy692qColvWFZO4gwntZuD+Q12Z0tzB6gqcV1fpPd8RE73aq+3jG2tqn9e8psBlsC99haOjUtGsPRDlj8Ff899IsQoq0GSMwXaACYxo9Fb9D0yXFpUwyaPYDemBEMhl6jiCQDRYXAw9sIgc6AdMU/dR/8alt4Z7Er0sXd89NT71JVWlqJyr9nxiEDVcO/4r+L2PKPTQFg+NM3cMdFo8gNIzNhdFeAOq0pnHb2nrNXdWSYkLW2E/Z+sBe//fC57UsQOhSyncXIDUn+zUOH5A5rbm8fTWT0ALN/Zxzi56bara93VRXISM2iMoGUTAuEvWGFKPLM5yaWa3H/f8X/DoknhgSnvkDtn+zFr195MhSdNZSMDymqFg6eLQLX7MIfvLMTmjkMzkdm9I/XP9AeACM0rsHWfpunPaLb4tt+gsoTk56IVMzSo81/+0qK9ITEMx+Z+SSUw2SIR7D6Ff8T9NsFWJPATFWwvL8LbK9vx41J+ujvbBtoFoDLTTo8Xv9g9gAUQCSALu6VPJxXH0C1b+0m3gNdOPvUAjj4wU7hvCWXUxKWi28Zc49lBTyjedz+iv8NYoKgqCxAUuAHDMBnmkHN4QEpsWPLrUnsTAhmuQOHxeuP2acxte798Sok6ufv2vZ49Qnnn3j5px++JdV+tkeYuXSukjexmPO2ebq5kkD8oMVf8T/Cf0xTNsAegFTt2SNmdnaSNeib04zZKd9JniB2N3VBzvhCjdqC7sAtSyc9svJ/VO9fEUN/v4Dj8Zk7wjvMHoBFGKtESAvZMnfsWIlZ/75Q+thmv9P9G94sbsw+Kb9N8kd2BLsD81nn/7oV/H8AiX4At218SpMsMvwfcND8Ff8C/j+KORggfde8/QAAAABJRU5ErkJggg=="
+	global PcnTools_IconNames = #("allVisible", "analyze", "broom", "byLayer", "byMat", "byName", "cleanImport", "clear", "collectMaps", "collectOther", "delMat", "disable", "duplicates", "enable", "folderImport", "gridFromObj", "hideAll", "hideSel", "hideSelected", "hideUnselected", "import", "invert", "invertHidden", "noMat", "offViewport", "openFolder", "paste", "pivotBase", "pivotCenter", "random", "refresh", "relink", "selAll", "selGrid", "selNone", "selectObjs", "showAll", "showSel", "trash", "unhideAll", "unhideSel", "useGrid")
 	global PcnTools_IconCache = #()
 	global PcnTools_IconAtlas = undefined
 	global PcnTools_icon
@@ -1952,7 +2291,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 				local bg = PcnTools_gainCor (PcnTools_uiBg())
 				local d = (getDir #temp) + "\\Pcn_Tools\\"
 				makeDir d all:true
-				local arq = d + "ice_" + nm + "_" + (sz as string) + "_" + ((bg.r as integer) as string) + "_" + ((bg.g as integer) as string) + "_" + ((bg.b as integer) as string) + ".png"
+				local arq = d + "icf_" + nm + "_" + (sz as string) + "_" + ((bg.r as integer) as string) + "_" + ((bg.g as integer) as string) + "_" + ((bg.b as integer) as string) + ".png"
 				if not (doesFileExist arq) do
 				(
 					if PcnTools_IconAtlas == undefined do
@@ -2066,7 +2405,6 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 	)
 	-- No Max 2025+ o imgTag mostra as imagens ~15% mais escuras (medido: 81 vira 69 na tela).
 	-- Por isso as imagens sao geradas mais claras na mesma proporcao, para aparecerem com a cor certa.
-	global PcnTools_imgGain, PcnTools_gainCor, PcnTools_gainAttr
 	fn PcnTools_imgGain = if (maxVersion())[1] >= 27000 then (81.0 / 69.0) else 1.0
 	fn PcnTools_gainCor c =
 	(
@@ -2139,7 +2477,8 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		try (PcnTools_Imp.icImp.bitmap = PcnTools_icon "import") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
 		try (PcnTools_Imp.icFolder.bitmap = PcnTools_icon "folderImport") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
 		try (PcnTools_Imp.icPaste.bitmap = PcnTools_icon "paste") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
-		try (PcnTools_Imp.icClean.bitmap = PcnTools_icon "broom") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
+		try (PcnTools_Imp.icCImp.bitmap = PcnTools_icon "cleanImport") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
+	try (PcnTools_Imp.icClean.bitmap = PcnTools_icon "broom") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
 		try (PcnTools_Rl.icRl.bitmap = PcnTools_icon "relink") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
 		try (PcnTools_Grid.icSelG.bitmap = PcnTools_icon "selGrid") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
 		try (PcnTools_Grid.icUseG.bitmap = PcnTools_icon "useGrid") catch (format "Pcn Tools (icon): %\n" (getCurrentException()))
@@ -2234,7 +2573,10 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		checkbox chkGroup "One group per file" pos:[12,155] width:266 checked:false tooltip:"Puts each imported file in its own group, named after the file."
 		imgTag icClean "" pos:[10,179] width:22 height:22 style:#bmp_center
 		button btnClean "Clean selection" pos:[34,178] width:246 height:24 tooltip:"Applies the same cleanup to the selected objects (for CAD you already imported some other way)."
-		label lbInfo "" pos:[10,206] width:270
+		imgTag icCImp "" pos:[10,207] width:22 height:22 style:#bmp_center
+		button btnCImp "Clean Import (UVs, Multi/Sub, IDs)" pos:[34,206] width:246 height:24 tooltip:"Removes unused UV/map channels, unused Multi/Sub slots and fixes invalid Material IDs. Analyzes first and asks before changing anything. Ctrl+Z undoes it."
+		checkbox chkCImpSel "Selected only" pos:[12,234] width:266 checked:true tooltip:"On: only the selected objects. Off: every Editable Poly / Mesh in the scene."
+		label lbInfo "" pos:[10,256] width:270
 
 		fn applyLang =
 		(
@@ -2246,6 +2588,8 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 			try (chkLines.tooltip = PcnTools.tt "lines_tt") catch()
 			try (chkGroup.tooltip = PcnTools.tt "group_tt") catch()
 			try (btnClean.tooltip = PcnTools.tt "cleanSel_tt") catch()
+			try (btnCImp.tooltip = PcnTools.tt "ciBtn_tt") catch()
+			try (chkCImpSel.tooltip = PcnTools.tt "ciSel_tt") catch()
 			try (PcnTools_Imp.title = "Project Importer") catch()
 			btnImp.text = PcnTools.tx "imp"
 			btnFolder.text = PcnTools.tx "folder"
@@ -2255,7 +2599,32 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 			chkLines.text = PcnTools.tx "lines"
 			chkGroup.text = PcnTools.tx "group"
 			btnClean.text = PcnTools.tx "cleanSel"
+			btnCImp.text = PcnTools.tx "ciBtn"
+			chkCImpSel.text = PcnTools.tx "ciSel"
 			lbInfo.text = ""
+		)
+
+		on btnCImp pressed do
+		(
+			local objs = if chkCImpSel.checked then (selection as array) else (objects as array)
+			objs = for o in objs where superclassOf o == GeometryClass and not (isGroupHead o) collect o
+			if objs.count == 0 then messageBox (PcnTools.tx "ciNone") title:"Pcn Tools"
+			else
+			(
+				local r = undefined
+				with redraw off (r = PcnTools.ciRun objs false)
+				if r[1] + r[3] + r[5] == 0 then
+				(
+					lbInfo.text = PcnTools.tx "ciNothing"
+					messageBox (PcnTools.ciFill (PcnTools.tx "ciNothingMsg") r) title:"Pcn Tools"
+				)
+				else if queryBox (PcnTools.ciFill (PcnTools.tx "ciAsk") r) title:"Pcn Tools" do
+				(
+					local r2 = undefined
+					with redraw off (r2 = PcnTools.ciRun objs true)
+					lbInfo.text = PcnTools.ciFill (PcnTools.tx "ciDone") r2
+				)
+			)
 		)
 
 		fn report r =
@@ -2974,7 +3343,7 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 		imgTag icAn "" pos:[10,6] width:22 height:22 style:#bmp_center
 		button btnAn "Analyze" pos:[34,4] width:246 height:26 tooltip:"Only counts what can be cleaned and shows the numbers. Nothing is deleted."
 		checkbox chkLay "Empty layers" pos:[12,34] width:266 checked:true tooltip:"Layers with nothing inside (layer 0 and the current layer are never deleted)."
-		checkbox chkGrp "Empty groups" pos:[12,53] width:266 checked:true tooltip:"Groups whose objects were already deleted."
+		checkbox chkGrp "Empty groups and blocks" pos:[12,53] width:266 checked:true tooltip:"Groups whose objects were already deleted."
 		checkbox chkEmp "Empty objects (0 faces / 0 splines)" pos:[12,72] width:266 checked:true tooltip:"Meshes with 0 faces and lines with 0 splines (common after importing DWG)."
 		checkbox chkZero "Zero-size objects" pos:[12,91] width:266 checked:true tooltip:"Meshes, lines and basic primitives smaller than 1 mm. Particles, Forest, RailClone and other plugins are never touched."
 		imgTag icGo "" pos:[10,116] width:22 height:22 style:#bmp_center
@@ -3279,7 +3648,6 @@ macroScript Pcn_Tools category:"Pcn" buttonText:"Pcn Tools" tooltip:"Pcn Tools"
 			if cBtns.count == 0 do initArrays()
 			try (PcnTools_Mods.title = PcnTools.tx "mods") catch()
 			btnClear.text = PcnTools.tx "mClear"
-			btnRefresh.text = PcnTools.tx "cpRefresh"
 			chkStack.text = PcnTools.tx "mStack"
 			for i = 1 to maxSlots do
 			(
