@@ -6,7 +6,7 @@ Import and clean CAD and SketchUp files, relink missing files, organize work gri
 
 Available in **English, Português, Español, Italiano and Русский**.
 
-![Pcn Tools 1.4.0](images/Pcn_Tools_1.4.0_panel.png)
+![Pcn Tools 1.5.0](images/Pcn_Tools_1.5.0_panel.png)
 
 ## Download
 
